@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Complexity Analyzer</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; background: #f5f7fa; color: #222; }
+    h1 { margin-bottom: 4px; }
+    .sub { color: #666; margin-bottom: 20px; }
+    textarea { width: 100%; height: 240px; font-family: Consolas, monospace; font-size: 14px; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+    button { margin-top: 10px; padding: 10px 22px; font-size: 15px; background: #2563eb; color: white; border: none; border-radius: 6px; cursor: pointer; }
+    button:disabled { background: #93b4f0; cursor: wait; }
+    .card { display: none; margin-top: 20px; background: white; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+    .row { display: flex; gap: 40px; margin-bottom: 10px; }
+    .label { font-size: 12px; color: #777; text-transform: uppercase; }
+    .value { font-size: 26px; font-weight: bold; color: #2563eb; }
+    .note { margin-top: 16px; font-size: 13px; color: #888; }
+    h2 { margin-top: 30px; }
+.item { background: white; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); cursor: pointer; }
+.item-head { font-size: 13px; color: #2563eb; font-weight: bold; }
+.item pre { margin: 6px 0 0; font-size: 13px; white-space: pre-wrap; max-height: 80px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <h1>Code Complexity Analyzer</h1>
+  <div class="sub">Paste Java code to estimate its time and space complexity.</div>
+
+  <textarea id="code" placeholder="for (int i = 0; i < n; i++) { ... }"></textarea>
+  <br>
+  <button id="btn" onclick="analyze()">Analyze</button>
+
+  <div class="card" id="card">
+    <div class="row">
+      <div><div class="label">Time</div><div class="value" id="time"></div></div>
+      <div><div class="label">Space</div><div class="value" id="space"></div></div>
+    </div>
+    <div id="explanation"></div>
+  </div>
+<h2>History</h2>
+<div id="history"></div>
+  <div class="note">These results are estimates. Exact complexity cannot be determined automatically for every program.</div>
+
+  <script>
+    async function analyze() {
+      const btn = document.getElementById("btn");
+      const code = document.getElementById("code").value;
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: code })
+        });
+        const data = await res.json();
+        document.getElementById("time").textContent = data.time;
+        document.getElementById("space").textContent = data.space;
+        document.getElementById("explanation").textContent = data.explanation;
+        document.getElementById("card").style.display = "block";
+        loadHistory();
+      } catch (e) {
+        alert("Could not reach the server. Is it running?");
+      }
+      btn.disabled = false;
+    }
+    async function loadHistory() {
+  try {
+    const res = await fetch("/api/history");
+    const items = await res.json();
+    const box = document.getElementById("history");
+    box.textContent = "";
+    if (items.length === 0) {
+      box.textContent = "No analyses yet.";
+      return;
+    }
+    for (const item of items) {
+      const div = document.createElement("div");
+      div.className = "item";
+      const head = document.createElement("div");
+      head.className = "item-head";
+      head.textContent = "Time " + item.time + " | Space " + item.space
+          + " | " + new Date(item.createdAt).toLocaleString();
+      const pre = document.createElement("pre");
+      pre.textContent = item.code;
+      div.appendChild(head);
+      div.appendChild(pre);
+      div.onclick = () => { document.getElementById("code").value = item.code; };
+      box.appendChild(div);
+    }
+  } catch (e) {
+    // history is optional, ignore errors
+  }
+}
+loadHistory();
+  </script>
+</body>
+</html>
